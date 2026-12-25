@@ -1,0 +1,37 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * *'   # pick up new firmware
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # All or nothing: if one file is missing, the site stays as it was.
+      - name: Copy the firmware older desktop apps ask for
+        run: |
+          mkdir -p site/agnostic-lora-net/fw && cd site/agnostic-lora-net/fw
+          new=https://thatsfguy.github.io/reticulum-lora-mesh/fw
+          for f in version.txt agn-{generic-promicro,rak-4631,rak-3401,seeed-xiaowio,seeed-wiotrackerl1,seeed-solar,seeed-t1000e,heltec-t114}-nrf52840.app.bin; do
+            curl -fsS --retry 3 -O "$new/$f"
+          done
+          cat version.txt; ls -l
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - run: sleep 20   # the artifact is sometimes not listed right after the upload
+      - id: deploy
+        uses: actions/deploy-pages@v4
